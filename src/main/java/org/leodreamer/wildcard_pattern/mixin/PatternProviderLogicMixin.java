@@ -1,17 +1,16 @@
 package org.leodreamer.wildcard_pattern.mixin;
 
 import appeng.api.crafting.IPatternDetails;
-import appeng.api.crafting.PatternDetailsHelper;
-import appeng.api.networking.IManagedGridNode;
-import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.stacks.AEKey;
 import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import appeng.util.inv.AppEngInternalInventory;
-import org.leodreamer.wildcard_pattern.WildcardItems;
 import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternDecoder;
 import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic;
-import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -40,7 +39,7 @@ public abstract class PatternProviderLogicMixin {
 
 
     @Inject(method = "updatePatterns", at = @At(value = "INVOKE", target = "Ljava/util/Set;clear()V", shift = At.Shift.AFTER))
-    void decodeWildcardPattern(CallbackInfo ci){
+    void decodeWildcardPattern(CallbackInfo ci) {
         var level = host.getBlockEntity().getLevel();
         for (var stack : patternInventory) {
             if (WildcardPatternDecoder.INSTANCE.isEncodedPattern(stack)) {
