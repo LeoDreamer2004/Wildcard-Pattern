@@ -16,6 +16,7 @@ public final class AEStyle {
     private static final ResourceLocation WIDGETS = new ResourceLocation("minecraft", "textures/gui/widgets.png");
 
     public static final int TEXT = 0xFF303044;
+    public static final int TITLE = 0xFFE0E0E0;
     public static final IGuiTexture PANEL = (graphics, mouseX, mouseY, x, y, width, height) -> {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         BackgroundGenerator.draw(width, height, graphics, (int) x, (int) y);

@@ -46,7 +46,8 @@ public class WildcardIOEditor extends WidgetGroup {
         super(x, y, width, height);
         setClientSideWidget();
         setBackground(AEStyle.INSET);
-        addWidget(new ImageWidget(4, 3, width - 8, 18, new TextTexture(title).setColor(AEStyle.TEXT)));
+        addWidget(new ImageWidget(4, 3, width - 8, 18,
+            new TextTexture(title).setColor(AEStyle.TITLE).setDropShadow(true)));
         list = new DraggableScrollableWidgetGroup(4, 23, width - 8, height - 49);
         list.setDraggable(false).setScrollable(true).setYScrollBarWidth(3);
         addWidget(list);

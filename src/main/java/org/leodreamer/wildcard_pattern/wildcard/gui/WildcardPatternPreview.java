@@ -37,9 +37,10 @@ public class WildcardPatternPreview extends WidgetGroup {
         super(6, 6, width, 48);
         setClientSideWidget();
         setBackground(AEStyle.INSET);
-        addWidget(new LabelWidget(5, 5, TITLE).setTextColor(AEStyle.TEXT));
+        addWidget(new LabelWidget(5, 5, TITLE).setTextColor(AEStyle.TITLE).setDropShadow(true));
         addWidget(new LabelWidget(width - 113, 5,
-            () -> Component.translatable(AVAILABLE, patterns.size()).getString()).setTextColor(AEStyle.TEXT));
+            () -> Component.translatable(AVAILABLE, patterns.size()).getString())
+                .setTextColor(AEStyle.TITLE).setDropShadow(true));
         addWidget(AEStyle.iconButton(width - 23, 3, Icon.WRENCH, openMaterials)
             .setHoverTooltips(Component.translatable(WildcardMaterialFilter.TITLE)));
         int start = (width - 184) / 2;
@@ -105,7 +106,7 @@ public class WildcardPatternPreview extends WidgetGroup {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 450);
         AEStyle.PANEL.draw(graphics, mouseX, mouseY, x, y, width, height);
-        graphics.drawString(minecraft.font, pattern.material().getLocalizedName(), x + 6, y + 5, AEStyle.TEXT, false);
+        graphics.drawString(minecraft.font, pattern.material().getLocalizedName(), x + 6, y + 5, AEStyle.TITLE, true);
         int index = 0;
         for (var stack : pattern.inputs()) {
             drawRecipeSlot(graphics, stack, index++, perLine, x, y);
