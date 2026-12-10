@@ -9,8 +9,11 @@ import com.lowdragmc.lowdraglib.gui.texture.TextTexture;
 import com.lowdragmc.lowdraglib.gui.widget.ButtonWidget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
 public final class AEStyle {
+
+    private static final ResourceLocation WIDGETS = new ResourceLocation("minecraft", "textures/gui/widgets.png");
 
     public static final int TEXT = 0xFF303044;
     public static final IGuiTexture PANEL = (graphics, mouseX, mouseY, x, y, width, height) -> {
@@ -53,9 +56,9 @@ public final class AEStyle {
         return (graphics, mouseX, mouseY, x, y, width, height) -> {
             RenderSystem.setShaderColor(1, 1, 1, 1);
             int left = width / 2;
-            Blitter.texture("minecraft:textures/gui/widgets.png").src(0, sourceY, left, 20)
+            Blitter.texture(WIDGETS).src(0, sourceY, left, 20)
                 .dest((int) x, (int) y, left, height).blit(graphics);
-            Blitter.texture("minecraft:textures/gui/widgets.png").src(200 - width + left, sourceY, width - left, 20)
+            Blitter.texture(WIDGETS).src(200 - width + left, sourceY, width - left, 20)
                 .dest((int) x + left, (int) y, width - left, height).blit(graphics);
         };
     }
