@@ -3,17 +3,14 @@ package org.leodreamer.wildcard_pattern.wildcard.gui;
 import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import org.leodreamer.wildcard_pattern.gui.AEStyle;
 import org.leodreamer.wildcard_pattern.lang.DataGenScanned;
 import org.leodreamer.wildcard_pattern.lang.RegisterLanguage;
 import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternData;
-import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic.MaterialPattern;
 import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -34,8 +31,8 @@ public class WildcardPatternUI extends WidgetGroup {
     private WildcardIOEditor input;
     private WildcardIOEditor output;
     private WildcardPatternPreview preview;
+    private WildcardMaterialFilter filter;
     private WidgetGroup editor;
-    private List<MaterialPattern> materials = List.of();
     private boolean initialized;
 
     public WildcardPatternUI(ItemStack stack, Consumer<ItemStack> onSave) {
@@ -49,9 +46,16 @@ public class WildcardPatternUI extends WidgetGroup {
     public void initWidget() {
         super.initWidget();
         if (isRemote()) {
+            filter = new WildcardMaterialFilter(logic, (material, enabled) -> {
+                preview.refresh();
+                writeClientAction(MATERIAL, buffer -> {
+                    buffer.writeResourceLocation(material.getResourceLocation());
+                    buffer.writeBoolean(enabled);
+                });
+            });
             editor = new WidgetGroup(0, 0, WIDTH, HEIGHT).setClientSideWidget();
             editor.setBackground(AEStyle.PANEL);
-            preview = new WildcardPatternPreview(WIDTH - 12, this::openMaterials);
+            preview = new WildcardPatternPreview(WIDTH - 12, logic, this::openMaterials);
             input = new WildcardIOEditor(6, 58, 158, 146, WildcardIOEditor.INPUT);
             output = new WildcardIOEditor(172, 58, 158, 146, WildcardIOEditor.OUTPUT);
             editor.addWidget(preview);
@@ -61,6 +65,8 @@ public class WildcardPatternUI extends WidgetGroup {
                 if (initialized) {
                     var data = new WildcardPatternData(input.getComponents(), output.getComponents(), logic.getData().blacklist());
                     writeClientAction(SAVE, buffer -> buffer.writeNbt(data.write()));
+                    input.removeEmpty();
+                    output.removeEmpty();
                 }
             }));
             addWidget(editor);
@@ -74,7 +80,7 @@ public class WildcardPatternUI extends WidgetGroup {
 
     @Override
     public void readInitialData(FriendlyByteBuf buffer) {
-        receive(buffer, true);
+        receive(buffer);
     }
 
     @Override
@@ -87,19 +93,11 @@ public class WildcardPatternUI extends WidgetGroup {
             var draft = WildcardPatternData.read(tag);
             logic.setData(new WildcardPatternData(draft.inputs(), draft.outputs(), logic.getData().blacklist()));
         } else if (id == MATERIAL) {
-            var material = buffer.readResourceLocation();
+            var material = GTCEuAPI.materialManager.getMaterial(buffer.readResourceLocation().toString());
             boolean enabled = buffer.readBoolean();
-            if (GTCEuAPI.materialManager.getMaterial(material.toString()) == null) {
+            if (material == null || !logic.setMaterialEnabled(material, enabled)) {
                 return;
             }
-            var data = logic.getData();
-            var blacklist = new HashSet<>(data.blacklist());
-            if (enabled) {
-                blacklist.remove(material);
-            } else {
-                blacklist.add(material);
-            }
-            logic.setData(new WildcardPatternData(data.inputs(), data.outputs(), blacklist));
         } else {
             super.handleClientAction(id, buffer);
             return;
@@ -114,30 +112,28 @@ public class WildcardPatternUI extends WidgetGroup {
     @Override
     public void readUpdateInfo(int id, FriendlyByteBuf buffer) {
         if (id == DATA) {
-            boolean resetDraft = buffer.readBoolean();
-            receive(buffer, resetDraft);
+            // Preserve the published 0.2.1 packet layout without resetting the client draft.
+            buffer.readBoolean();
+            receive(buffer);
         } else {
             super.readUpdateInfo(id, buffer);
         }
     }
 
-    private void receive(FriendlyByteBuf buffer, boolean resetDraft) {
+    private void receive(FriendlyByteBuf buffer) {
         var tag = buffer.readNbt();
         if (tag == null) {
             return;
         }
         var data = WildcardPatternData.read(tag);
-        var previous = logic.getData();
         logic.setData(data);
-        if (!initialized || !previous.inputs().equals(data.inputs()) || !previous.outputs().equals(data.outputs())) {
-            materials = logic.availablePatterns();
-        }
-        if (!initialized || resetDraft) {
+        if (!initialized) {
             input.setComponents(data.inputs());
             output.setComponents(data.outputs());
+            initialized = true;
         }
-        initialized = true;
-        preview.refresh(materials, data.blacklist());
+        filter.refresh();
+        preview.refresh();
     }
 
     public boolean transferRecipe(GTRecipe recipe, boolean doTransfer) {
@@ -159,21 +155,12 @@ public class WildcardPatternUI extends WidgetGroup {
         if (!initialized) {
             return;
         }
-        var window = Minecraft.getInstance().getWindow();
-        int width = Math.min(440, window.getGuiScaledWidth() - 20);
-        int height = Math.min(310, window.getGuiScaledHeight() - 20);
-        var filter = new WildcardMaterialFilter(width, height, this::showEditor, (id, enabled) -> {
-            writeClientAction(MATERIAL, buffer -> {
-                buffer.writeResourceLocation(id);
-                buffer.writeBoolean(enabled);
-            });
-        });
-        filter.refresh(materials, logic.getData().blacklist());
+        var page = filter.createWidget(this::showEditor);
         editor.setVisible(false);
         editor.setActive(false);
-        addWidget(filter);
-        setSize(width, height);
-        gui.setSize(width, height);
+        addWidget(page);
+        setSize(page.getSizeWidth(), page.getSizeHeight());
+        gui.setSize(page.getSizeWidth(), page.getSizeHeight());
     }
 
     private void showEditor() {

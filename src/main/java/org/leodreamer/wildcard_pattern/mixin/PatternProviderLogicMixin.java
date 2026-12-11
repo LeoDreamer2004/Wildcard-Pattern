@@ -43,7 +43,7 @@ public abstract class PatternProviderLogicMixin {
         var level = host.getBlockEntity().getLevel();
         for (var stack : patternInventory) {
             if (WildcardPatternDecoder.INSTANCE.isEncodedPattern(stack)) {
-                WildcardPatternLogic.decodePatterns(stack, level)
+                WildcardPatternLogic.on(stack).generateAllPatterns(level)
                     .forEach(this::wildcard$updatePattern);
             }
         }

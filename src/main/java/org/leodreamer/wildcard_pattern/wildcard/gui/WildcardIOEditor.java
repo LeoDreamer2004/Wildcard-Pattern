@@ -66,6 +66,12 @@ public class WildcardIOEditor extends WidgetGroup {
         return rows.stream().map(row -> row.component).filter(component -> !component.isEmpty()).toList();
     }
 
+    public void removeEmpty() {
+        if (rows.removeIf(row -> row.component.isEmpty())) {
+            rebuild();
+        }
+    }
+
     private void add(IWildcardIOComponent component) {
         rows.add(new Row(component));
         rebuild();

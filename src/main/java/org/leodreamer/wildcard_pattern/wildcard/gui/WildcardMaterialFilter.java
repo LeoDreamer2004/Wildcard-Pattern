@@ -16,24 +16,22 @@ import me.towdium.jecharacters.utils.Match;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.leodreamer.wildcard_pattern.gui.AEIngredientSlot;
 import org.leodreamer.wildcard_pattern.gui.AEStyle;
 import org.leodreamer.wildcard_pattern.lang.DataGenScanned;
 import org.leodreamer.wildcard_pattern.lang.RegisterLanguage;
-import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic.MaterialPattern;
+import org.leodreamer.wildcard_pattern.wildcard.WildcardMaterialPattern;
+import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.function.BiConsumer;
 
 @DataGenScanned
-public class WildcardMaterialFilter extends WidgetGroup {
+public final class WildcardMaterialFilter {
 
     @RegisterLanguage("Materials")
     public static final String TITLE = "item.wildcard_pattern.ui.materials";
@@ -42,55 +40,74 @@ public class WildcardMaterialFilter extends WidgetGroup {
     @RegisterLanguage("No matching materials")
     private static final String EMPTY = "item.wildcard_pattern.ui.no_materials";
 
-    private final BiConsumer<ResourceLocation, Boolean> onToggle;
-    private final Set<ResourceLocation> blacklist = new HashSet<>();
-    private final DraggableScrollableWidgetGroup grid;
+    private final WildcardPatternLogic logic;
+    private final BiConsumer<Material, Boolean> onToggle;
+    private List<WildcardMaterialPattern> materials = List.of();
     private List<Entry> entries = List.of();
     private String query = "";
-    private boolean dirty;
+    private boolean dirty = true;
+    private int columns;
+    @Nullable
+    private DraggableScrollableWidgetGroup grid;
 
-    public WildcardMaterialFilter(int width, int height, Runnable onBack, BiConsumer<ResourceLocation, Boolean> onToggle) {
-        super(0, 0, width, height);
+    public WildcardMaterialFilter(WildcardPatternLogic logic, BiConsumer<Material, Boolean> onToggle) {
+        this.logic = logic;
         this.onToggle = onToggle;
-        setClientSideWidget();
-        setBackground(AEStyle.PANEL);
+    }
+
+    public void refresh() {
+        var materials = logic.getMaterialPatterns(true);
+        if (this.materials != materials) {
+            this.materials = materials;
+            dirty = true;
+        }
+        if (dirty && grid != null) {
+            refreshEntries();
+        }
+    }
+
+    public WidgetGroup createWidget(Runnable onBack) {
+        var window = Minecraft.getInstance().getWindow();
+        int width = Math.min(440, window.getGuiScaledWidth() - 20);
+        int height = Math.min(310, window.getGuiScaledHeight() - 20);
+        columns = width >= 380 ? 3 : 2;
+        var panel = new WidgetGroup(0, 0, width, height).setClientSideWidget();
+        panel.setBackground(AEStyle.PANEL);
         var search = new TextFieldWidget(6, 6, width - 36, 18, null, null);
         search.setClientSideWidget();
         search.setMaxStringLength(128).setCurrentString(query);
         search.setHoverTooltips(Component.translatable(SEARCH));
         search.setTextResponder(text -> {
             query = text.toLowerCase(Locale.ROOT).strip();
-            dirty = true;
+            refreshGrid();
         });
-        addWidget(search);
-        addWidget(AEStyle.iconButton(width - 24, 6, Icon.ARROW_LEFT, onBack));
+        panel.addWidget(search);
+        panel.addWidget(AEStyle.iconButton(width - 24, 6, Icon.ARROW_LEFT, onBack));
         grid = new DraggableScrollableWidgetGroup(6, 30, width - 12, height - 36);
         grid.setDraggable(false).setScrollable(true).setYScrollBarWidth(4);
         grid.setBackground(AEStyle.INSET);
-        addWidget(grid);
+        panel.addWidget(grid);
+        if (dirty) {
+            refreshEntries();
+        } else {
+            refreshGrid();
+        }
+        return panel;
     }
 
-    public void refresh(List<MaterialPattern> materials, Set<ResourceLocation> blacklist) {
-        this.blacklist.clear();
-        this.blacklist.addAll(blacklist);
+    private void refreshEntries() {
         entries = materials.stream().map(pattern -> new Entry(pattern, icon(pattern.material()),
             (pattern.material().getLocalizedName().getString() + " " + pattern.material().getResourceLocation())
                 .toLowerCase(Locale.ROOT))).sorted(Comparator.comparing(Entry::searchText)).toList();
-        dirty = true;
+        dirty = false;
+        refreshGrid();
     }
 
-    @Override
-    public void updateScreen() {
-        if (dirty) {
-            dirty = false;
-            rebuild();
+    private void refreshGrid() {
+        if (grid == null) {
+            return;
         }
-        super.updateScreen();
-    }
-
-    private void rebuild() {
         grid.clearAllWidgets();
-        int columns = getSizeWidth() >= 380 ? 3 : 2;
         int width = (grid.getSizeWidth() - 12) / columns;
         int index = 0;
         var terms = query.isEmpty() ? new String[0] : query.split("\\s+");
@@ -142,12 +159,11 @@ public class WildcardMaterialFilter extends WidgetGroup {
 
         private MaterialButton(int x, int y, int width, Entry entry) {
             super(x, y, width, 24, click -> {
-                var id = entry.pattern().material().getResourceLocation();
-                boolean enabled = !blacklist.add(id);
-                if (enabled) {
-                    blacklist.remove(id);
+                var material = entry.pattern().material();
+                boolean enabled = !logic.isMaterialEnabled(entry.pattern());
+                if (logic.setMaterialEnabled(material, enabled)) {
+                    onToggle.accept(material, enabled);
                 }
-                onToggle.accept(id, enabled);
             });
             this.entry = entry;
         }
@@ -156,7 +172,7 @@ public class WildcardMaterialFilter extends WidgetGroup {
         public void drawInBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
             var position = getPosition();
             int x = position.x, y = position.y;
-            boolean enabled = !blacklist.contains(entry.pattern().material().getResourceLocation());
+            boolean enabled = logic.isMaterialEnabled(entry.pattern());
             var background = isMouseOverElement(mouseX, mouseY) ? AEStyle.HOVER : enabled ? AEStyle.BUTTON : AEStyle.DISABLED;
             background.draw(graphics, mouseX, mouseY, x, y, getSizeWidth(), 24);
             var font = Minecraft.getInstance().font;
@@ -183,5 +199,5 @@ public class WildcardMaterialFilter extends WidgetGroup {
         }
     }
 
-    private record Entry(MaterialPattern pattern, @Nullable GenericStack icon, String searchText) {}
+    private record Entry(WildcardMaterialPattern pattern, @Nullable GenericStack icon, String searchText) {}
 }

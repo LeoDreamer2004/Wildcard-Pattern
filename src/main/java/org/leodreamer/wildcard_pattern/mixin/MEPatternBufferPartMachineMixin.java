@@ -71,7 +71,7 @@ public class MEPatternBufferPartMachineMixin extends MEBusPartMachine {
                 // injected by Wildcard
                 if (pattern.is(WildcardItems.WILDCARD_PATTERN.asItem())) {
                     int finalI = i;
-                    WildcardPatternLogic.decodePatterns(pattern, level).forEach(
+                    WildcardPatternLogic.on(pattern).generateAllPatterns(level).forEach(
                         detail -> sftcore$wildcardDetailsSlotMap.put(detail, internalInventory[finalI])
                     );
                     continue;
