@@ -10,11 +10,15 @@ import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKey;
+import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient;
+import com.gregtechceu.gtceu.core.mixins.IngredientAccessor;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Nullable;
+import org.leodreamer.wildcard_pattern.mixin.IngredientTagValueAccessor;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -71,6 +75,31 @@ public record GenericGTTag(@Nullable TagPrefix itemTag, @Nullable FluidStorageKe
                 if (key != null) {
                     return new GenericGTTag(null, key);
                 }
+            }
+        }
+        return EMPTY;
+    }
+
+    public static GenericGTTag fromIngredient(Ingredient ingredient) {
+        while (ingredient instanceof SizedIngredient sized) {
+            ingredient = sized.getInner();
+        }
+        // Resolve tag definitions before Forge expands empty tags into barrier display stacks.
+        if (ingredient.isVanilla()) {
+            for (var value : ((IngredientAccessor) ingredient).getValues()) {
+                if (value instanceof Ingredient.TagValue) {
+                    var tag = ((IngredientTagValueAccessor) value).wildcard_pattern$getTag();
+                    var entry = ChemicalHelper.getMaterialEntry(tag);
+                    if (entry != null && entry.tagPrefix() != null && !"null".equals(entry.tagPrefix().name)) {
+                        return new GenericGTTag(entry.tagPrefix(), null);
+                    }
+                }
+            }
+        }
+        for (var stack : ingredient.getItems()) {
+            var tag = fromKey(AEItemKey.of(stack));
+            if (!tag.equals(EMPTY)) {
+                return tag;
             }
         }
         return EMPTY;

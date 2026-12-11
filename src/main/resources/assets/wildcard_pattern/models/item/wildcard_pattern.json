@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "ae2:item/processing_pattern"
+    "layer0": "wildcard_pattern:item/wildcard_pattern"
   }
 }

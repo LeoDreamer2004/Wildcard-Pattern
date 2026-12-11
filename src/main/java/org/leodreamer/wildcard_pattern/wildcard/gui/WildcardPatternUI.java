@@ -1,6 +1,7 @@
 package org.leodreamer.wildcard_pattern.wildcard.gui;
 
 import com.gregtechceu.gtceu.api.GTCEuAPI;
+import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
@@ -137,6 +138,21 @@ public class WildcardPatternUI extends WidgetGroup {
         }
         initialized = true;
         preview.refresh(materials, data.blacklist());
+    }
+
+    public boolean transferRecipe(GTRecipe recipe, boolean doTransfer) {
+        if (!initialized || !editor.isVisible() || !editor.isActive()) {
+            return false;
+        }
+        var data = WildcardPatternData.fromRecipe(recipe);
+        if (data == null) {
+            return false;
+        }
+        if (doTransfer) {
+            input.setComponents(data.inputs());
+            output.setComponents(data.outputs());
+        }
+        return true;
     }
 
     private void openMaterials() {
