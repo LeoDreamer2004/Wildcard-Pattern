@@ -9,16 +9,15 @@ import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 import org.leodreamer.wildcard_pattern.gui.AEIngredientSlot;
 import org.leodreamer.wildcard_pattern.gui.AEStyle;
 import org.leodreamer.wildcard_pattern.lang.DataGenScanned;
 import org.leodreamer.wildcard_pattern.lang.RegisterLanguage;
-import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic.MaterialPattern;
+import org.leodreamer.wildcard_pattern.wildcard.WildcardMaterialPattern;
+import org.leodreamer.wildcard_pattern.wildcard.WildcardPatternLogic;
 
 import java.util.List;
-import java.util.Set;
 
 @DataGenScanned
 public class WildcardPatternPreview extends WidgetGroup {
@@ -28,13 +27,15 @@ public class WildcardPatternPreview extends WidgetGroup {
     @RegisterLanguage("%s Patterns Available")
     private static final String AVAILABLE = "item.wildcard_pattern.ui.available";
 
-    private List<MaterialPattern> patterns = List.of();
+    private List<WildcardMaterialPattern> patterns = List.of();
+    private final WildcardPatternLogic logic;
     private final DraggableScrollableWidgetGroup inputs;
     private final DraggableScrollableWidgetGroup outputs;
     private int tick;
 
-    public WildcardPatternPreview(int width, Runnable openMaterials) {
+    public WildcardPatternPreview(int width, WildcardPatternLogic logic, Runnable openMaterials) {
         super(6, 6, width, 48);
+        this.logic = logic;
         setClientSideWidget();
         setBackground(AEStyle.INSET);
         addWidget(new LabelWidget(5, 5, TITLE).setTextColor(AEStyle.TITLE).setDropShadow(true));
@@ -51,8 +52,9 @@ public class WildcardPatternPreview extends WidgetGroup {
         addWidget(new ImageWidget(start + 84, 25, 16, 16, AEStyle.icon(Icon.ARROW_RIGHT)));
     }
 
-    public void refresh(List<MaterialPattern> materials, Set<ResourceLocation> blacklist) {
-        patterns = materials.stream().filter(pattern -> !blacklist.contains(pattern.material().getResourceLocation())).toList();
+    public void refresh() {
+        patterns = logic.getMaterialPatterns(true).stream().filter(logic::isMaterialEnabled).toList();
+        tick = 0;
         fillGrid(inputs, true);
         fillGrid(outputs, false);
     }
@@ -80,7 +82,7 @@ public class WildcardPatternPreview extends WidgetGroup {
         }
     }
 
-    private @Nullable MaterialPattern current() {
+    private @Nullable WildcardMaterialPattern current() {
         return patterns.isEmpty() ? null : patterns.get((tick / 20) % patterns.size());
     }
 
@@ -90,7 +92,7 @@ public class WildcardPatternPreview extends WidgetGroup {
         tick++;
     }
 
-    public static void drawRecipe(GuiGraphics graphics, MaterialPattern pattern, int mouseX, int mouseY) {
+    public static void drawRecipe(GuiGraphics graphics, WildcardMaterialPattern pattern, int mouseX, int mouseY) {
         var minecraft = Minecraft.getInstance();
         int slots = pattern.inputs().size() + pattern.outputs().size();
         int width = Math.max(140, Math.max(slots * 18 + 32, minecraft.font.width(pattern.material().getLocalizedName()) + 12));

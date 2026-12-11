@@ -51,7 +51,7 @@ public abstract class PatternProviderLogicMixin {
         for (var stack : patternInventory) {
             // injected by Wildcard
             if (stack.is(WildcardItems.WILDCARD_PATTERN.asItem())) {
-                WildcardPatternLogic.decodePatterns(stack, level)
+                WildcardPatternLogic.on(stack).generateAllPatterns(level)
                     .forEach(this::wildcard$updatePattern);
                 continue;
             }

@@ -9,10 +9,9 @@ import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
-import org.leodreamer.wildcard_pattern.wildcard.feature.IWildcardIOComponent;
 
-import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -23,6 +22,12 @@ import javax.annotation.ParametersAreNonnullByDefault;
 public class WildcardPatternLogic {
 
     private final ItemStack stack;
+    @Nullable
+    private WildcardPatternData data;
+    private WildcardPatternData materialData = WildcardPatternData.EMPTY;
+    private List<WildcardMaterialPattern> materials = List.of();
+    @Nullable
+    private List<WildcardMaterialPattern> stableMaterials;
 
     private WildcardPatternLogic(ItemStack stack) {
         this.stack = stack;
@@ -33,58 +38,67 @@ public class WildcardPatternLogic {
     }
 
     public WildcardPatternData getData() {
-        return WildcardPatternData.read(stack.getOrCreateTag());
+        if (data == null) {
+            data = WildcardPatternData.read(stack.getOrCreateTag());
+        }
+        return data;
     }
 
     public void setData(WildcardPatternData data) {
         var tag = stack.getOrCreateTag();
-        var updated = data.write();
-        tag.put("in", updated.get("in"));
-        tag.put("out", updated.get("out"));
-        tag.put("blacklist", updated.get("blacklist"));
+        tag.merge(data.write());
         tag.remove("filter");
+        this.data = data;
     }
 
-    public List<MaterialPattern> availablePatterns() {
+    public List<WildcardMaterialPattern> getMaterialPatterns(boolean stable) {
         var data = getData();
-        if (data.inputs().isEmpty() || data.outputs().isEmpty()) {
-            return List.of();
+        if (!materialData.inputs().equals(data.inputs()) || !materialData.outputs().equals(data.outputs())) {
+            materials = data.inputs().isEmpty() || data.outputs().isEmpty() ? List.of() :
+                GTCEuAPI.materialManager.getRegisteredMaterials().stream()
+                    .map(material -> WildcardMaterialPattern.create(material, data))
+                    .filter(Objects::nonNull)
+                    .toList();
+            stableMaterials = null;
+            materialData = data;
         }
-        return GTCEuAPI.materialManager.getRegisteredMaterials().stream()
-            .sorted(Comparator.comparing(Material::getResourceLocation))
-            .map(material -> {
-                var input = createStacks(data.inputs(), material);
-                var output = createStacks(data.outputs(), material);
-                return input == null || output == null ? null : new MaterialPattern(material, input, output);
-            })
-            .filter(Objects::nonNull).toList();
+        if (!stable) {
+            return materials;
+        }
+        if (stableMaterials == null) {
+            stableMaterials = materials.stream()
+                .sorted(Comparator.comparing(pattern -> pattern.material().getResourceLocation()))
+                .toList();
+        }
+        return stableMaterials;
     }
 
-    private static @Nullable List<GenericStack> createStacks(List<IWildcardIOComponent> components, Material material) {
-        var stacks = new ArrayList<GenericStack>(components.size());
-        for (var component : components) {
-            var stack = component.apply(material);
-            if (stack == null || stack.amount() <= 0) {
-                return null;
-            }
-            stacks.add(stack);
+    public boolean isMaterialEnabled(WildcardMaterialPattern pattern) {
+        return !getData().blacklist().contains(pattern.material());
+    }
+
+    public boolean setMaterialEnabled(Material material, boolean enabled) {
+        var data = getData();
+        var blacklist = new HashSet<>(data.blacklist());
+        boolean changed = enabled ? blacklist.remove(material) : blacklist.add(material);
+        if (changed) {
+            setData(new WildcardPatternData(data.inputs(), data.outputs(), blacklist));
         }
-        return stacks;
+        return changed;
     }
 
     public Stream<IPatternDetails> generateAllPatterns(Level level) {
-        var blacklist = getData().blacklist();
-        return availablePatterns().stream()
-            .filter(pattern -> !blacklist.contains(pattern.material().getResourceLocation()))
-            .map(pattern -> PatternDetailsHelper.decodePattern(
-                PatternDetailsHelper.encodeProcessingPattern(
-                    pattern.inputs().toArray(GenericStack[]::new), pattern.outputs().toArray(GenericStack[]::new)), level))
+        return generateAllPatterns(level, false);
+    }
+
+    public Stream<IPatternDetails> generateAllPatterns(Level level, boolean stable) {
+        return getMaterialPatterns(stable).stream()
+            .filter(this::isMaterialEnabled)
+            .map(pattern -> {
+                var encoded = PatternDetailsHelper.encodeProcessingPattern(
+                    pattern.inputs().toArray(GenericStack[]::new), pattern.outputs().toArray(GenericStack[]::new));
+                return PatternDetailsHelper.decodePattern(encoded, level);
+            })
             .filter(Objects::nonNull);
     }
-
-    public static Stream<IPatternDetails> decodePatterns(ItemStack stack, Level level) {
-        return on(stack).generateAllPatterns(level);
-    }
-
-    public record MaterialPattern(Material material, List<GenericStack> inputs, List<GenericStack> outputs) {}
 }

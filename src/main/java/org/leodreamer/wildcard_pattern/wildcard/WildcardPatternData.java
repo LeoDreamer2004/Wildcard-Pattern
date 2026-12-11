@@ -2,9 +2,11 @@ package org.leodreamer.wildcard_pattern.wildcard;
 
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.RecipeCapability;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
@@ -27,6 +29,7 @@ import org.leodreamer.wildcard_pattern.wildcard.impl.SimpleIOComponent;
 import org.leodreamer.wildcard_pattern.wildcard.impl.TagIOComponent;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +39,9 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public record WildcardPatternData(List<IWildcardIOComponent> inputs, List<IWildcardIOComponent> outputs,
-                                  Set<ResourceLocation> blacklist) {
+                                  Set<Material> blacklist) {
+
+    public static final WildcardPatternData EMPTY = new WildcardPatternData(List.of(), List.of(), Set.of());
 
     public WildcardPatternData {
         inputs = inputs.stream().filter(component -> !component.isEmpty()).toList();
@@ -136,11 +141,14 @@ public record WildcardPatternData(List<IWildcardIOComponent> inputs, List<IWildc
     }
 
     public static WildcardPatternData read(CompoundTag tag) {
-        var blacklist = new HashSet<ResourceLocation>();
+        var blacklist = new HashSet<Material>();
         for (var entry : tag.getList("blacklist", Tag.TAG_STRING)) {
             var id = ResourceLocation.tryParse(entry.getAsString());
             if (id != null) {
-                blacklist.add(id);
+                var material = GTCEuAPI.materialManager.getMaterial(id.toString());
+                if (material != null) {
+                    blacklist.add(material);
+                }
             }
         }
         return new WildcardPatternData(WildcardSerializers.read(tag, "in"), WildcardSerializers.read(tag, "out"), blacklist);
@@ -151,7 +159,8 @@ public record WildcardPatternData(List<IWildcardIOComponent> inputs, List<IWildc
         WildcardSerializers.write(inputs, tag, "in");
         WildcardSerializers.write(outputs, tag, "out");
         var list = new ListTag();
-        blacklist.stream().sorted().forEach(id -> list.add(StringTag.valueOf(id.toString())));
+        blacklist.stream().sorted(Comparator.comparing(Material::getResourceLocation))
+            .forEach(material -> list.add(StringTag.valueOf(material.getResourceLocation().toString())));
         tag.put("blacklist", list);
         return tag;
     }
