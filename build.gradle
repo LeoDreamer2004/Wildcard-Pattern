@@ -81,6 +81,13 @@ repositories {
     mavenCentral()
     mavenLocal()
     maven {
+        name = 'JEI'
+        url = 'https://maven.blamejared.com/'
+        content {
+            includeGroup 'mezz.jei'
+        }
+    }
+    maven {
         name = "ParchmentMC"
         url = "https://maven.parchmentmc.org"
     }
@@ -116,11 +123,6 @@ repositories {
             includeModule('org.appliedenergistics', 'guideme')
         }
     }
-    maven {
-        // EMI
-        name = "TerraformersMC"
-        url = "https://maven.terraformersmc.com/"
-    }
 }
 
 dependencies {
@@ -133,9 +135,9 @@ dependencies {
     implementation fg.deobf("org.appliedenergistics:guideme:${guideme_version}")
     implementation fg.deobf("appeng:appliedenergistics2-forge:${ae2_version}")
     compileOnly fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}")
-    implementation fg.deobf("dev.emi:emi-forge:${emi_version}")
     implementation fg.deobf("curse.maven:just-enough-characters-250702:6680042")
     compileOnly fg.deobf("mezz.jei:jei-1.20.1-common-api:15.20.0.130")
+    runtimeOnly fg.deobf("mezz.jei:jei-1.20.1-forge:15.20.0.130")
     compileOnly 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
 }

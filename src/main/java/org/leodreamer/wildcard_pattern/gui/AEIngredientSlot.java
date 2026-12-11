@@ -9,13 +9,11 @@ import com.lowdragmc.lowdraglib.gui.ingredient.IGhostIngredientTarget;
 import com.lowdragmc.lowdraglib.gui.ingredient.IRecipeIngredientSlot;
 import com.lowdragmc.lowdraglib.gui.ingredient.Target;
 import com.lowdragmc.lowdraglib.gui.widget.Widget;
-import dev.emi.emi.api.stack.EmiStack;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -85,13 +83,6 @@ public class AEIngredientSlot extends Widget implements IGhostIngredientTarget, 
     private static @Nullable AEKey key(Object ingredient) {
         if (ModList.get().isLoaded("jei") && ingredient instanceof ITypedIngredient<?> typed) {
             ingredient = typed.getIngredient();
-        }
-        if (ModList.get().isLoaded("emi") && ingredient instanceof EmiStack emi) {
-            var fluid = emi.getKeyOfType(Fluid.class);
-            if (fluid != null) {
-                return AEFluidKey.of(new FluidStack(fluid, 1000, emi.getNbt()));
-            }
-            ingredient = emi.getItemStack();
         }
         if (ingredient instanceof ItemStack item) {
             var stack = GenericStack.fromItemStack(item);

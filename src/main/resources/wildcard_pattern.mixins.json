@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "wildcard_pattern.refmap.json",
   "mixins": [
+    "IngredientTagValueAccessor",
     "PatternDetailsHelperMixin",
     "PatternProviderLogicMixin"
   ],
